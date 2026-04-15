@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文字雲 - 學生提交</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+
+    .emoji { font-size: 3rem; margin-bottom: 12px; }
+
+    h1 {
+      font-size: 1.6rem;
+      color: #333;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #888;
+      font-size: 0.95rem;
+      margin-bottom: 28px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 18px;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    input[type="text"]:focus {
+      border-color: #667eea;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:hover { opacity: 0.9; }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .message {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      display: none;
+    }
+
+    .message.success {
+      background: #e8f5e9;
+      color: #2e7d32;
+      display: block;
+    }
+
+    .message.error {
+      background: #ffebee;
+      color: #c62828;
+      display: block;
+    }
+
+    .counter {
+      margin-top: 20px;
+      color: #aaa;
+      font-size: 0.85rem;
+    }
+
+    .display-link {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid #f0f0f0;
+    }
+
+    .display-link a {
+      color: #667eea;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .display-link a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="emoji">💬</div>
+    <h1>分享你的關鍵字</h1>
+    <p class="subtitle">輸入一個詞，馬上出現在文字雲上！</p>
+
+    <input type="text" id="wordInput" placeholder="請輸入關鍵字..." maxlength="20" />
+    <button id="submitBtn" onclick="submitWord()">送出</button>
+
+    <div id="message" class="message"></div>
+    <p class="counter" id="counter">已有 <span id="total">0</span> 則回應</p>
+
+    <div class="display-link">
+      <a href="display.html" target="_blank">📊 查看即時文字雲 →</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getFirestore, collection, addDoc, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA3xZt71mmJ1g7f8ENTKG01X8nx2ZxBGow",
+      authDomain: "my-teaching-tools-9fdba.firebaseapp.com",
+      projectId: "my-teaching-tools-9fdba",
+      storageBucket: "my-teaching-tools-9fdba.firebasestorage.app",
+      messagingSenderId: "867180836183",
+      appId: "1:867180836183:web:b1f3c9278f7bae289a7a12"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const wordsRef = collection(db, 'wordcloud_words');
+
+    // 即時更新計數
+    onSnapshot(wordsRef, (snapshot) => {
+      document.getElementById('total').textContent = snapshot.size;
+    });
+
+    // 送出關鍵字
+    window.submitWord = async function() {
+      const input = document.getElementById('wordInput');
+      const btn = document.getElementById('submitBtn');
+      const msg = document.getElementById('message');
+      const word = input.value.trim();
+
+      if (!word) {
+        showMessage('請輸入關鍵字！', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '送出中…';
+
+      try {
+        await addDoc(wordsRef, {
+          word: word,
+          submittedAt: serverTimestamp()
+        });
+        input.value = '';
+        showMessage(`「${word}」已送出！`, 'success');
+      } catch (e) {
+        showMessage('送出失敗，請稍後再試。', 'error');
+        console.error(e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '送出';
+      }
+    };
+
+    function showMessage(text, type) {
+      const msg = document.getElementById('message');
+      msg.textContent = text;
+      msg.className = `message ${type}`;
+      setTimeout(() => { msg.className = 'message'; }, 3000);
+    }
+
+    // Enter 鍵送出
+    document.getElementById('wordInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.submitWord();
+    });
+  </script>
+</body>
+</html>
